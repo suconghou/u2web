@@ -1,4 +1,12 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { applyRouteTitle } from '@/utils'
+
+declare module 'vue-router' {
+  interface RouteMeta {
+    /** 静态页标题的 i18n key;内容页(视频/频道)自行写入标题 */
+    title?: string
+  }
+}
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -28,14 +36,21 @@ const router = createRouter({
         },
       ],
     },
-    { path: '/search', name: 'search', component: () => import('@/views/SearchView.vue') },
-    { path: '/setting', name: 'setting', component: () => import('@/views/SettingView.vue') },
+    { path: '/search', name: 'search', meta: { title: 'search.search' }, component: () => import('@/views/SearchView.vue') },
+    { path: '/setting', name: 'setting', meta: { title: 'setting.title' }, component: () => import('@/views/SettingView.vue') },
     { path: '/play', name: 'play', component: () => import('@/views/PlayView.vue') },
-    { path: '/:pathMatch(.*)*', name: 'err404', component: () => import('@/views/NotFoundView.vue') },
+    {
+      path: '/:pathMatch(.*)*',
+      name: 'err404',
+      meta: { title: 'notFound.title' },
+      component: () => import('@/views/NotFoundView.vue'),
+    },
   ],
   scrollBehavior(_to, _from, savedPosition) {
     return savedPosition ?? { top: 0 }
   },
 })
+
+router.afterEach((to) => applyRouteTitle(to.meta.title))
 
 export default router

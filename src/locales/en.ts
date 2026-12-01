@@ -8,7 +8,7 @@ export default {
     lang: 'Language',
   },
   search: { search: 'Search', placeholder: 'Search videos' },
-  common: { prev: 'Previous', next: 'Next', close: 'Close', save: 'Save', back: 'Back to home' },
+  common: { prev: 'Previous', next: 'Next', close: 'Close', save: 'Save', back: 'Back to home', empty: 'No content' },
   videoCard: { hd: 'HD', sd: 'SD' },
   listRow: { publishedOn: 'Published {date}' },
   playlist: { empty: 'No playlists yet' },
@@ -66,6 +66,7 @@ export default {
     videos: '{n} videos',
     subscribers: '{n} subscribers',
     subscribersShort: '{n}K subscribers',
+    subscribersYi: '{n}B subscribers',
     uploads: 'Uploads',
     fav: 'Favorites',
     playlists: 'Playlists',
@@ -89,5 +90,6 @@ export default {
     live: 'LIVE',
     views: '{n} views',
     viewsWan: '{n} views',
+    viewsYi: '{n} views',
   },
 }

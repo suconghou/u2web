@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { ref, onMounted, onBeforeUnmount } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { Menu, Home, Settings, Globe } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { saveLang, type LangCode } from '@/locales'
+import { applyHtmlLang, applyRouteTitle } from '@/utils'
 import SearchBox from './SearchBox.vue'
 
 const { t, locale } = useI18n()
 const router = useRouter()
+const route = useRoute()
 const open = ref(false)
 const langOpen = ref(false)
 const langRef = ref<HTMLElement>()
@@ -33,6 +35,9 @@ function setLang(code: LangCode) {
   locale.value = code
   saveLang(code)
   langOpen.value = false
+  applyHtmlLang(code)
+  // 内容页(视频/频道)的标题由页面维护,切语言时不能覆盖
+  if (route.meta.title) applyRouteTitle(route.meta.title)
 }
 
 function onDocPointerDown(e: PointerEvent) {

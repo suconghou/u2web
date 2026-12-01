@@ -14,6 +14,7 @@ const router = useRouter()
 
 const listdata = ref<ListResponse>({ pageInfo: {}, items: [] })
 const disabled = ref(false)
+const loaded = ref(false)
 
 const isListRoot = computed(() => route.name === 'channel.list')
 const page = computed(() => route.query.page as string | undefined)
@@ -29,7 +30,10 @@ async function getPlayList() {
     if (cur !== seq) return
     listdata.value = ok ? data : { pageInfo: {}, items: [] }
   } finally {
-    if (cur === seq) disabled.value = false
+    if (cur === seq) {
+      disabled.value = false
+      loaded.value = true
+    }
   }
 }
 
@@ -52,8 +56,11 @@ watch(
 
 <template>
   <template v-if="isListRoot">
-    <div class="mb-3 text-sm text-zinc-500">{{ t('playlistItems.results', { count: listdata.pageInfo?.totalResults ?? 0 }) }}</div>
-    <div>
+    <div class="mb-3 text-sm text-zinc-500">
+      <template v-if="loaded">{{ t('playlistItems.results', { count: listdata.pageInfo?.totalResults ?? 0 }) }}</template>
+    </div>
+    <div v-if="loaded && !listdata.items.length" class="py-16 text-center text-sm text-zinc-400">{{ t('common.empty') }}</div>
+    <div v-else>
       <ListRow v-for="item in listdata.items" :key="item.etag ?? videoIdOf(item)" :item="item" />
     </div>
     <div class="my-10 flex justify-end gap-3">

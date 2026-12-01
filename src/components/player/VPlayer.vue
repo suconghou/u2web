@@ -105,6 +105,7 @@ const bufferedRanges = ref<Array<{ start: number; end: number }>>([])
 let lastSeekAt = 0
 let clickTimer: ReturnType<typeof setTimeout> | undefined
 let initGen = 0
+let autoPlayPending = props.autoplay
 
 /** 音量弹层:hover/drag 保持打开,延迟关闭 */
 const volOpen = ref(false)
@@ -185,6 +186,7 @@ function init() {
   loader.value?.destroy()
   loader.value = null
   v.value = false
+  autoPlayPending = props.autoplay
   nextTick(() => {
     if (gen !== initGen) return
     v.value = true
@@ -292,33 +294,38 @@ function bindVideoEvents(el: HTMLVideoElement) {
     el.volume = Math.min(1, vol.value / 60)
     el.muted = muted.value
     playSpeed()
-    if (props.autoplay) {
-      el.play()
-        .then(() => (clickplay.value = false))
-        .catch(() => (clickplay.value = true))
-    } else {
-      clickplay.value = true
-    }
+    tryPlay(el)
   })
   el.addEventListener('canplay', () => {
-    if (props.autoplay) {
-      el.play()
-        .then(() => (clickplay.value = false))
-        .catch(() => (clickplay.value = true))
-    }
+    tryPlay(el)
   })
+}
+
+/**
+ * 首帧自动播放:仅在挂载后的首次就绪阶段生效。
+ * canplay 在 seek 回到 0 后也会触发,若不加闸门,播完停住的视频会被重新拉起
+ */
+function tryPlay(el: HTMLVideoElement) {
+  if (!autoPlayPending) return
+  autoPlayPending = false
+  if (!props.autoplay) {
+    clickplay.value = true
+    return
+  }
+  el.play()
+    .then(() => (clickplay.value = false))
+    .catch(() => (clickplay.value = true))
 }
 
 function onPlayEnd() {
   const el = videoEl.value
   if (!el) return
+  video.value.currentTime = 0
+  el.currentTime = 0
   if (video.value.cycle === 1) {
-    el.currentTime = 0
-    video.value.currentTime = 0
+    // ended 后元素已自动暂停,循环播放必须显式重新起播
+    void el.play().catch(() => {})
   } else {
-    // 回到首帧并停住:音量与 autoplay 在本流程中未被改动,无需保存恢复
-    el.currentTime = 0
-    video.value.currentTime = 0
     el.pause()
     paused.value = true
     if (props.audio) emit('ended', props.playerInfo)
@@ -493,8 +500,8 @@ function togglePlay() {
   else pauseVideo()
 }
 
-/** 倍速显示:统一 toFixed(1),不带 x 后缀 */
-const rateLabel = (r: number): string => r.toFixed(1)
+/** 倍速显示:去掉多余的小数位(0.75 保持两位,1.0 显示 1.0),不做四舍五入以免与实际速率不符 */
+const rateLabel = (r: number): string => (r === 1 ? '1.0' : String(r))
 
 /** 元素全屏(双击/F 键/全屏按钮) */
 function toggleFullscreen() {

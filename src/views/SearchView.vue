@@ -84,8 +84,7 @@ watch([q, page, rcode], () => doSearch())
   <div class="pt-4">
     <Loading v-if="loading" />
     <template v-else>
-      <div v-if="result.pageInfo" class="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div class="text-sm text-zinc-500">{{ t('searchView.results', { count: result.pageInfo.totalResults }) }}</div>
+      <div v-if="result.pageInfo" class="mb-4 flex flex-wrap items-center justify-between gap-3">        <div class="text-sm text-zinc-500">{{ t('searchView.results', { count: result.pageInfo.totalResults }) }}</div>
         <div class="relative" ref="regionRef">
           <button
             class="flex cursor-pointer items-center gap-1 rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-sm text-zinc-700 outline-none transition hover:border-brand-400 focus:border-brand-500"
@@ -118,7 +117,8 @@ watch([q, page, rcode], () => doSearch())
           </div>
         </div>
       </div>
-      <div class="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+      <div v-if="!result.items.length" class="py-16 text-center text-sm text-zinc-400">{{ t('common.empty') }}</div>
+      <div v-else class="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
         <VideoCard v-for="item in result.items" :key="item.etag ?? videoIdOf(item)" :item="item" />
       </div>
       <div class="my-12 flex justify-end gap-3">

@@ -1,7 +1,23 @@
 import { i18n } from '@/locales'
+import type { LangCode } from '@/locales'
 import type { VideoItem } from '@/types'
 
 const t = (key: string, params?: Record<string, unknown>) => i18n.global.t(key, params ?? {})
+
+/** 站点标题;无专属标题时使用 */
+export const siteTitle = (): string => t('site.suffix')
+
+/** 直达页(首页/搜索/设置/404)的标题,内容页标题由页面自行写入 */
+export const applyRouteTitle = (key?: string): void => {
+  document.title = key ? `${t(key)} - USTREAM` : siteTitle()
+}
+
+const LANG_TAG: Record<LangCode, string> = { zh: 'zh-CN', en: 'en', ko: 'ko', ja: 'ja' }
+
+/** <html lang> 与当前语言同步,影响浏览器与读屏软件的语言判定 */
+export const applyHtmlLang = (lang: LangCode): void => {
+  document.documentElement.lang = LANG_TAG[lang] ?? LANG_TAG.zh
+}
 
 /**
  * 条目的视频 ID。
@@ -55,18 +71,37 @@ export const formatDuration = (iso?: string): string => {
   return h ? `${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`
 }
 
-/** 观看次数: 中文/韩/日 用万位("1.2万次观看"),英文用 K/M("12K views") */
+/** 一位小数,整数部分达 100 后不再保留小数(4040 万而非 4040.0 万) */
+export const fixed1 = (n: number): string => (n >= 100 ? String(Math.round(n)) : n.toFixed(1).replace(/\.0$/, ''))
+
+/** 观看次数: 中文/韩/日 用万/亿("1.2万次观看"),英文用 K/M/B("12K views") */
 export const formatCount = (c?: string): string => {
   const n = Number(c ?? 0)
   if (!Number.isFinite(n) || n < 0) return ''
   if (i18n.global.locale.value === 'en') {
-    if (n < 1e3) return String(n)
-    if (n < 1e6) return `${Math.floor(n / 1e3)}K`
-    return `${Math.floor(n / 1e6)}M`
+    if (n < 1e3) return t('utils.views', { n })
+    if (n < 1e6) return t('utils.views', { n: `${Math.floor(n / 1e3)}K` })
+    if (n < 1e9) return t('utils.views', { n: `${Math.floor(n / 1e6)}M` })
+    return t('utils.views', { n: `${Math.floor(n / 1e9)}B` })
   }
   if (n < 1e4) return t('utils.views', { n })
-  if (n < 1e5) return t('utils.viewsWan', { n: (n / 1e4).toFixed(1) })
-  return t('utils.viewsWan', { n: Math.round(n / 1e4) })
+  if (n < 1e8) return t('utils.viewsWan', { n: fixed1(n / 1e4) })
+  return t('utils.viewsYi', { n: fixed1(n / 1e8) })
+}
+
+/** 订阅数:分档规则同 formatCount,仅文案键不同 */
+export const formatSubscribers = (c?: string): string => {
+  const n = Number(c ?? 0)
+  if (!Number.isFinite(n) || n < 0) return ''
+  if (i18n.global.locale.value === 'en') {
+    if (n < 1e3) return t('channel.subscribers', { n })
+    if (n < 1e6) return t('channel.subscribers', { n: `${Math.floor(n / 1e3)}K` })
+    if (n < 1e9) return t('channel.subscribers', { n: `${Math.floor(n / 1e6)}M` })
+    return t('channel.subscribers', { n: `${Math.floor(n / 1e9)}B` })
+  }
+  if (n < 1e4) return t('channel.subscribers', { n })
+  if (n < 1e8) return t('channel.subscribersShort', { n: fixed1(n / 1e4) })
+  return t('channel.subscribersYi', { n: fixed1(n / 1e8) })
 }
 
 const z = (t: number): string => (t > 0 ? (t < 10 ? `0${t}` : `${t}`) : '00')

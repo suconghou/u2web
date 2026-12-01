@@ -8,7 +8,7 @@ import ListRow from '@/components/ListRow.vue'
 import Loading from '@/components/Loading.vue'
 import { videoInfo, playlistItems, relatedVideo, playerInfo } from '@/service'
 import { downloadUrl, downloadEnabled } from '@/config'
-import { videoIdOf, timeBefore, formatCount, formatDuration } from '@/utils'
+import { videoIdOf, timeBefore, formatCount, formatDuration, applyRouteTitle } from '@/utils'
 import { toast } from '@/utils/toast'
 import type { Fastloader, ListResponse, LoadItem, PlayerInfo, VideoItem } from '@/types'
 
@@ -52,7 +52,6 @@ async function getInfo(vid: string) {
   try {
     loading.value = true
     error.value = ''
-    void getPlayer(vid)
     const { ok, data } = await videoInfo(vid)
     if (cur !== infoSeq) return
     if (!ok) {
@@ -64,7 +63,10 @@ async function getInfo(vid: string) {
       error.value = t('video.notFound')
       return
     }
-    document.title = info.value.snippet.title ?? t('site.suffix')
+    // 确认视频有效后再请求解析服务,避免非法 ID 时两处各弹一次错误
+    void getPlayer(vid)
+    if (info.value.snippet.title) document.title = info.value.snippet.title
+    else applyRouteTitle()
   } catch (e) {
     if (cur !== infoSeq) return
     error.value = e instanceof Error ? e.message : String(e)
@@ -158,11 +160,11 @@ watch(
 
 onBeforeRouteLeave(() => {
   pinfo.value = {}
-  document.title = t('site.suffix')
+  applyRouteTitle()
 })
 
 onBeforeUnmount(() => {
-  document.title = t('site.suffix')
+  applyRouteTitle()
 })
 </script>
 

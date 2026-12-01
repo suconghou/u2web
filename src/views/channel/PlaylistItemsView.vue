@@ -17,6 +17,7 @@ const router = useRouter()
 const listdata = ref<ListResponse>({ pageInfo: {}, items: [] })
 const disabled = ref(false)
 const listview = ref(true)
+const loaded = ref(false)
 
 const playlistId = computed(() => route.params.listId as string)
 const page = computed(() => route.query.page as string | undefined)
@@ -32,7 +33,10 @@ async function getPlayList() {
     if (cur !== seq) return
     listdata.value = ok ? data : { pageInfo: {}, items: [] }
   } finally {
-    if (cur === seq) disabled.value = false
+    if (cur === seq) {
+      disabled.value = false
+      loaded.value = true
+    }
   }
 }
 
@@ -50,7 +54,9 @@ watch([playlistId, page], () => void getPlayList(), { immediate: true })
 <template>
   <div>
     <div class="mb-3 flex items-center justify-between">
-      <div class="text-sm text-zinc-500">{{ t('playlistItems.results', { count: listdata.pageInfo?.totalResults ?? 0 }) }}</div>
+      <div class="text-sm text-zinc-500">
+        <template v-if="loaded">{{ t('playlistItems.results', { count: listdata.pageInfo?.totalResults ?? 0 }) }}</template>
+      </div>
       <div class="flex gap-2">
         <button
           class="cursor-pointer rounded p-1.5"
@@ -71,7 +77,8 @@ watch([playlistId, page], () => void getPlayList(), { immediate: true })
       </div>
     </div>
 
-    <div v-if="listview">
+    <div v-if="loaded && !listdata.items.length" class="py-16 text-center text-sm text-zinc-400">{{ t('common.empty') }}</div>
+    <div v-else-if="listview">
       <ListRow v-for="item in listdata.items" :key="item.etag ?? videoIdOf(item)" :item="item" :video="true" />
     </div>
     <div v-else class="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 lg:grid-cols-4">

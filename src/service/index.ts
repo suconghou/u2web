@@ -3,6 +3,13 @@ import type { AxiosInstance } from 'axios'
 import type { ListResponse, PlayerInfo } from '@/types'
 import { toast } from '@/utils/toast'
 
+declare module 'axios' {
+  interface AxiosRequestConfig {
+    /** 失败时不弹 toast,由调用方统一处理(多镜像重试的中间请求) */
+    silent?: boolean
+  }
+}
+
 export interface ApiResult<T> {
   ok: boolean
   data: T
@@ -64,17 +71,23 @@ const reportError = (e: unknown) => {
   if (text) toast.error(text)
 }
 
-const filter = <T>(res: { status: number; statusText: string; data: T & { code?: number; msg?: string; error?: { errors?: { message?: string }[] } } }): ApiResult<T> => {
+const filter = <T>(res: { status: number; statusText: string; data: T & { code?: number; msg?: string; error?: { errors?: { message?: string }[] } }; config?: { silent?: boolean } }): ApiResult<T> => {
+  // 多镜像重试时中间源失败不应打扰用户,由调用方在最终失败时统一提示
+  const report = res.config?.silent ? (e: unknown) => console.error(e) : reportError
   if (res.status >= 200 && res.status < 300) {
     if (res.data && Number.isInteger(res.data.code) && res.data.code !== 0) {
-      reportError(res.data.msg || res.statusText)
+      report(res.data.msg || res.statusText)
       return { ok: false, data: res.data, status: res.status }
+    }
+    // 列表类接口在上游无匹配项时可能整个省略 items,统一补空数组以免调用方崩在 items[0]
+    if (res.data && Array.isArray((res.data as { items?: unknown }).items) === false) {
+      ;(res.data as { items?: unknown[] }).items = []
     }
     return { ok: true, data: res.data, status: res.status }
   }
   const msg =
     res.data?.error?.errors?.[0]?.message || res.statusText
-  reportError(msg)
+  report(msg)
   return { ok: false, data: res.data, status: res.status }
 }
 
@@ -110,23 +123,25 @@ export const playerInfo = async (id: string): Promise<ApiResult<PlayerInfo>> => 
   const urls = videoBaseURLs()
   let last: ApiResult<PlayerInfo> | null = null
   for (let i = 0; i < urls.length; i++) {
+    const hasNext = i < urls.length - 1
     try {
       const res = await http.get<PlayerInfo, ApiResult<PlayerInfo>>(`/${id}.json`, {
         baseURL: urls[i],
+        silent: hasNext,
       })
       if (res.ok) {
         const data = res.data as unknown as { error?: unknown; streams?: Record<string, unknown> } | null
-        if (i < urls.length - 1 && (data?.error || !data?.streams || !Object.keys(data.streams).length)) {
+        if (hasNext && (data?.error || !data?.streams || !Object.keys(data.streams).length)) {
           continue
         }
         return res
       }
       last = res
-      if (i >= urls.length - 1) {
+      if (!hasNext) {
         return res
       }
     } catch (e) {
-      if (i >= urls.length - 1) {
+      if (!hasNext) {
         throw e
       }
     }

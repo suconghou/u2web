@@ -8,7 +8,7 @@ export default {
     lang: '切换语言',
   },
   search: { search: '搜索', placeholder: '搜索视频' },
-  common: { prev: '上一页', next: '下一页', close: '关闭', save: '保存', back: '返回首页' },
+  common: { prev: '上一页', next: '下一页', close: '关闭', save: '保存', back: '返回首页', empty: '暂无内容' },
   videoCard: { hd: '高清', sd: '标清' },
   listRow: { publishedOn: '发布于{date}' },
   playlist: { empty: '暂无播放列表' },
@@ -66,6 +66,7 @@ export default {
     videos: '{n}个视频',
     subscribers: '{n}订阅者',
     subscribersShort: '{n}万订阅者',
+    subscribersYi: '{n}亿订阅者',
     uploads: '上传的',
     fav: '收藏的',
     playlists: '播放列表',
@@ -89,5 +90,6 @@ export default {
     live: '直播',
     views: '{n}次观看',
     viewsWan: '{n}万次观看',
+    viewsYi: '{n}亿次观看',
   },
 }

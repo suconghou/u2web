@@ -8,7 +8,7 @@ export default {
     lang: '언어',
   },
   search: { search: '검색', placeholder: '동영상 검색' },
-  common: { prev: '이전', next: '다음', close: '닫기', save: '저장', back: '홈으로' },
+  common: { prev: '이전', next: '다음', close: '닫기', save: '저장', back: '홈으로', empty: '콘텐츠 없음' },
   videoCard: { hd: 'HD', sd: 'SD' },
   listRow: { publishedOn: '{date} 게시' },
   playlist: { empty: '재생 목록 없음' },
@@ -66,6 +66,7 @@ export default {
     videos: '동영상 {n}개',
     subscribers: '구독자 {n}명',
     subscribersShort: '구독자 {n}만 명',
+    subscribersYi: '구독자 {n}억 명',
     uploads: '업로드',
     fav: '즐겨찾기',
     playlists: '재생 목록',
@@ -89,5 +90,6 @@ export default {
     live: '라이브',
     views: '조회수 {n}회',
     viewsWan: '조회수 {n}만 회',
+    viewsYi: '조회수 {n}억 회',
   },
 }

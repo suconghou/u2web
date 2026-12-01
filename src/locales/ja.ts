@@ -8,7 +8,7 @@ export default {
     lang: '言語',
   },
   search: { search: '検索', placeholder: '動画を検索' },
-  common: { prev: '前へ', next: '次へ', close: '閉じる', save: '保存', back: 'ホームに戻る' },
+  common: { prev: '前へ', next: '次へ', close: '閉じる', save: '保存', back: 'ホームに戻る', empty: 'コンテンツがありません' },
   videoCard: { hd: 'HD', sd: 'SD' },
   listRow: { publishedOn: '{date} 公開' },
   playlist: { empty: 'プレイリストがありません' },
@@ -66,6 +66,7 @@ export default {
     videos: '動画 {n} 本',
     subscribers: '登録者 {n} 人',
     subscribersShort: '登録者 {n} 万人',
+    subscribersYi: '登録者 {n} 億人',
     uploads: 'アップロード',
     fav: 'お気に入り',
     playlists: 'プレイリスト',
@@ -89,5 +90,6 @@ export default {
     live: 'ライブ',
     views: '再生 {n} 回',
     viewsWan: '再生 {n} 万回',
+    viewsYi: '再生 {n} 億回',
   },
 }

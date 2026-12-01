@@ -4,11 +4,11 @@ import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import Loading from '@/components/Loading.vue'
 import { channels } from '@/service'
-import { timeBefore, formatCount } from '@/utils'
+import { timeBefore, formatCount, formatSubscribers, siteTitle, applyRouteTitle } from '@/utils'
 import { toast } from '@/utils/toast'
 import type { VideoItem } from '@/types'
 
-const { t, locale } = useI18n()
+const { t } = useI18n()
 const route = useRoute()
 
 const res = ref<VideoItem>({})
@@ -24,16 +24,7 @@ const desc = computed(() => snippet.value.description ?? '')
 const pubdate = computed(() => timeBefore(snippet.value.publishedAt))
 const viewcount = computed(() => formatCount(stats.value?.viewCount))
 const videocount = computed(() => t('channel.videos', { n: stats.value?.videoCount ?? 0 }))
-const subscriberCount = computed(() => {
-  const v = Number(stats.value?.subscriberCount ?? 0)
-  if (!Number.isFinite(v) || v < 0) return ''
-  if (locale.value === 'en') {
-    const n = v < 1e3 ? String(v) : v < 1e6 ? `${Math.floor(v / 1e3)}K` : `${Math.floor(v / 1e6)}M`
-    return t('channel.subscribers', { n })
-  }
-  if (v < 1e4) return t('channel.subscribers', { n: v })
-  return t('channel.subscribersShort', { n: (v / 1e4).toFixed(1) })
-})
+const subscriberCount = computed(() => formatSubscribers(stats.value?.subscriberCount))
 
 const tabs = [
   { name: 'channel.uploads', key: 'channel.uploads' },
@@ -57,13 +48,13 @@ async function init(id: string) {
   try {
     const { ok, data } = await channels(id)
     if (cur !== seq) return
-    const item = data.items[0]
+    const item = data.items?.[0]
     if (!ok || !item?.snippet) {
       error.value = t('channel.notFound')
       return
     }
     res.value = item
-    document.title = title.value || t('site.suffix')
+    document.title = title.value || siteTitle()
   } catch (e) {
     if (cur !== seq) return
     error.value = e instanceof Error ? e.message : String(e)
@@ -75,7 +66,7 @@ async function init(id: string) {
 
 // 仅在频道 ID 变化时重新拉取,同频道内切换 tab 不重取
 watch(channelId, (id) => id && init(id), { immediate: true })
-onBeforeUnmount(() => (document.title = t('site.suffix')))
+onBeforeUnmount(() => applyRouteTitle())
 </script>
 
 <template>
