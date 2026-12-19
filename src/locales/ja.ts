@@ -73,7 +73,11 @@ export default {
     createdOn: '{date} 作成',
     notFound: 'チャンネルが存在しないか、権限がありません',
   },
-  video: { notFound: '動画が見つからないか、権限がありません', parseFailed: '解析失敗', download: 'ダウンロード', noRelated: '関連動画はありません' },
+  video: {
+    notFound: '動画が見つからないか、権限がありません', parseFailed: '解析失敗',
+    loginRequired: 'この動画にはログインが必要です。YouTube にログインしてご覧ください。',
+    download: 'ダウンロード', noRelated: '関連動画はありません',
+  },
   uploads: { results: '関連コンテンツ {count} 件', placeholder: 'このチャンネル内を検索', clear: '検索をクリア', search: '検索' },
   fav: { results: '関連コンテンツ {count} 件', private: 'このチャンネルに公開お気に入りはありません' },
   playlistItems: { results: '関連コンテンツ {count} 件', listView: 'リスト表示', gridView: 'グリッド表示' },

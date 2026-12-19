@@ -30,7 +30,7 @@ async function init(id: string) {
   const cur = ++seq
   try {
     pinfo.value = {}
-    const { ok, data } = await playerInfo(id)
+    const { ok, data } = await playerInfo(id, audio.value)
     if (cur !== seq) return
     if (!ok) {
       pinfo.value = { error: data.msg || t('video.parseFailed') }
@@ -54,10 +54,13 @@ function playNext(info: PlayerInfo) {
 }
 
 watch(
-  vid,
-  (id) => {
+  [vid, audio],
+  ([id]) => {
     if (id) void init(id)
-    else pinfo.value = { error: t('video.notFound') }
+    else {
+      seq++
+      pinfo.value = { error: t('video.notFound') }
+    }
   },
   { immediate: true },
 )

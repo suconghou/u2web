@@ -6,18 +6,16 @@ import VPlayer from '@/components/player/VPlayer.vue'
 import StatPanel from '@/components/player/StatPanel.vue'
 import ListRow from '@/components/ListRow.vue'
 import Loading from '@/components/Loading.vue'
-import { videoInfo, playlistItems, relatedVideo, playerInfo } from '@/service'
+import { videoInfo, playlistItems, search, playerInfo } from '@/service'
 import { downloadUrl, downloadEnabled } from '@/config'
-import { videoIdOf, timeBefore, formatCount, formatDuration, applyRouteTitle } from '@/utils'
+import { videoIdOf, timeBefore, timeDuration, formatCount, formatDuration, applyRouteTitle } from '@/utils'
 import { toast } from '@/utils/toast'
-import type { Fastloader, ListResponse, LoadItem, PlayerInfo, VideoItem } from '@/types'
+import type { Fastloader, ListResponse, LoadItem, PlayerInfo, Snippet, VideoItem } from '@/types'
 
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 
-const loading = ref(true)
-const error = ref('')
 const info = ref<VideoItem>({})
 const listdata = ref<ListResponse>({ items: [] })
 const pinfo = ref<Partial<PlayerInfo>>({})
@@ -27,18 +25,21 @@ const statPanel = ref<InstanceType<typeof StatPanel> | null>(null)
 
 const id = computed(() => route.params.id as string)
 const listId = computed(() => route.query.list as string | undefined)
-const v = computed(() => info.value.snippet ?? {})
+const loading = computed(() => !info.value.snippet && !pinfo.value.id && !pinfo.value.error)
+const v = computed<Snippet>(() => info.value.snippet ?? {
+  title: pinfo.value.title || id.value,
+  channelTitle: pinfo.value.author,
+})
 const date = computed(() => timeBefore(v.value.publishedAt))
-const duration = computed(() => formatDuration(info.value.contentDetails?.duration))
-const viewcount = computed(() => formatCount(info.value.statistics?.viewCount))
+const duration = computed(() => formatDuration(info.value.contentDetails?.duration) ||
+  (pinfo.value.duration ? timeDuration(pinfo.value.duration) : ''))
+const viewcount = computed(() => info.value.statistics?.viewCount ? formatCount(info.value.statistics.viewCount) : '')
 
 /** 侧栏列表:排除当前视频与未发布条目 */
 const items = computed(() =>
   listdata.value.items.filter((item) => {
-    if (!item.snippet) return false
-    if (!item.snippet.resourceId) return true
-    if (item.contentDetails && !item.contentDetails.videoPublishedAt) return false
-    return item.snippet.resourceId.videoId !== id.value
+    if (!item.snippet || videoIdOf(item) === id.value) return false
+    return !item.snippet.resourceId || !item.contentDetails || !!item.contentDetails.videoPublishedAt
   }),
 )
 
@@ -50,29 +51,12 @@ let listSeq = 0
 async function getInfo(vid: string) {
   const cur = ++infoSeq
   try {
-    loading.value = true
-    error.value = ''
     const { ok, data } = await videoInfo(vid)
-    if (cur !== infoSeq) return
-    if (!ok) {
-      error.value = data.msg || t('video.notFound')
-      return
-    }
+    if (cur !== infoSeq || !ok) return
     info.value = data.items[0] ?? {}
-    if (!info.value.snippet) {
-      error.value = t('video.notFound')
-      return
-    }
-    // 确认视频有效后再请求解析服务,避免非法 ID 时两处各弹一次错误
-    void getPlayer(vid)
-    if (info.value.snippet.title) document.title = info.value.snippet.title
-    else applyRouteTitle()
+    if (info.value.snippet?.title) document.title = info.value.snippet.title
   } catch (e) {
-    if (cur !== infoSeq) return
-    error.value = e instanceof Error ? e.message : String(e)
-    toast.error(error.value)
-  } finally {
-    if (cur === infoSeq) loading.value = false
+    if (cur === infoSeq) console.warn('videoInfo', e)
   }
 }
 
@@ -87,6 +71,7 @@ async function getPlayer(vid: string) {
       return
     }
     pinfo.value = data
+    if (!info.value.snippet?.title && data.title) document.title = data.title
   } catch (e) {
     if (cur !== playerSeq) return
     const msg = e instanceof Error ? e.message : String(e)
@@ -95,25 +80,14 @@ async function getPlayer(vid: string) {
   }
 }
 
-async function getList(lid: string) {
+async function getList(lid?: string, channel?: string) {
   const cur = ++listSeq
+  listdata.value = { items: [] }
+  if (!lid && !channel) return
   try {
-    const { ok, data } = await playlistItems(lid)
-    if (cur !== listSeq) return
-    if (!ok) return
-    listdata.value = data
-  } catch (e) {
-    if (cur === listSeq) toast.error(e instanceof Error ? e.message : String(e))
-  }
-}
-
-async function getRelated(vid: string) {
-  const cur = ++listSeq
-  try {
-    const { ok, data } = await relatedVideo(vid)
-    if (cur !== listSeq) return
-    if (!ok) return
-    listdata.value = data
+    // u2data 会忽略 relatedToVideoId, 用它支持的 channelId 查询同频道视频。
+    const { ok, data } = lid ? await playlistItems(lid) : await search(undefined, undefined, channel)
+    if (cur === listSeq && ok) listdata.value = data
   } catch (e) {
     if (cur === listSeq) toast.error(e instanceof Error ? e.message : String(e))
   }
@@ -144,17 +118,17 @@ watch(
   (vid) => {
     if (!vid) return
     window.scrollTo(0, 0)
+    info.value = {}
+    // 详情和播放相互独立, 内容 API 超时或配额不足时仍能播放。
+    void getPlayer(vid)
     void getInfo(vid)
-    if (!listId.value) void getRelated(vid)
   },
   { immediate: true },
 )
 
 watch(
-  listId,
-  (lid) => {
-    if (lid) void getList(lid)
-  },
+  [listId, () => listId.value ? undefined : info.value.snippet?.channelId],
+  ([lid, channel]) => void getList(lid, channel),
   { immediate: true },
 )
 
@@ -164,6 +138,9 @@ onBeforeRouteLeave(() => {
 })
 
 onBeforeUnmount(() => {
+  infoSeq++
+  playerSeq++
+  listSeq++
   applyRouteTitle()
 })
 </script>
@@ -171,9 +148,6 @@ onBeforeUnmount(() => {
 <template>
   <div class="pt-4">
     <Loading v-if="loading" />
-    <div v-else-if="error" class="flex min-h-[300px] items-center justify-center rounded bg-zinc-200 text-lg text-zinc-600">
-      {{ error }}
-    </div>
     <div v-else class="grid gap-6 lg:grid-cols-3">
       <!-- 主区:播放器 + 信息 -->
       <div class="lg:col-span-2">
@@ -196,9 +170,10 @@ onBeforeUnmount(() => {
         </div>
 
         <div class="mt-3">
-          <button class="cursor-pointer text-sm font-medium text-zinc-800 transition-colors hover:text-brand-600" @click="toChannel">
+          <button v-if="v.channelId" class="cursor-pointer text-sm font-medium text-zinc-800 transition-colors hover:text-brand-600" @click="toChannel">
             {{ v.channelTitle }}
           </button>
+          <span v-else class="text-sm text-zinc-800">{{ v.channelTitle }}</span>
         </div>
 
         <div class="mt-2 flex flex-wrap items-center gap-2 text-xs">

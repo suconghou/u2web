@@ -73,7 +73,11 @@ export default {
     createdOn: '创建于{date}',
     notFound: '频道不存在或无权限',
   },
-  video: { notFound: '视频不存在或无权限', parseFailed: '解析失败', download: '下载视频', noRelated: '暂无相关视频' },
+  video: {
+    notFound: '视频不存在或无权限', parseFailed: '解析失败',
+    loginRequired: 'YouTube 要求登录验证，当前播放服务无法获取这个视频。请在 YouTube 登录后观看。',
+    download: '下载视频', noRelated: '暂无相关视频',
+  },
   uploads: { results: '共{count}个相关内容', placeholder: '在此频道内搜索', clear: '清除搜索', search: '搜索' },
   fav: { results: '共{count}个相关内容', private: '该频道未公开收藏列表' },
   playlistItems: { results: '共{count}个相关内容', listView: '列表视图', gridView: '网格视图' },

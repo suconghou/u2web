@@ -1,6 +1,6 @@
 import { i18n } from '@/locales'
 import type { LangCode } from '@/locales'
-import type { VideoItem } from '@/types'
+import type { StreamItem, VideoItem } from '@/types'
 
 const t = (key: string, params?: Record<string, unknown>) => i18n.global.t(key, params ?? {})
 
@@ -32,6 +32,17 @@ export const videoIdOf = (item: VideoItem, isVideoEntry = true): string => {
   if (typeof iid === 'object') return iid?.videoId ?? ''
   if (typeof iid === 'string') return isVideoEntry ? iid : ''
   return ''
+}
+
+/** DASH 初始化和索引区间都要落在文件范围内。 */
+export function isDashStream(track?: StreamItem): boolean {
+  const len = Number(track?.len)
+  if (!track || !Number.isSafeInteger(len) || len <= 0) return false
+  if (!/^(audio|video)\/(mp4|webm)\b/i.test(track.type)) return false
+  return [track.initRange, track.indexRange].every((range) =>
+    /^\d+$/.test(range?.start) && /^\d+$/.test(range?.end) &&
+    Number(range.start) <= Number(range.end) && Number(range.end) < len,
+  )
 }
 
 /** 发布时间: 如 "3年前" / "3y ago" / "3년 전" / "3年前" */

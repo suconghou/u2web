@@ -1,6 +1,8 @@
 import axios from 'axios'
 import type { AxiosInstance } from 'axios'
 import type { ListResponse, PlayerInfo } from '@/types'
+import { i18n } from '@/locales'
+import { isDashStream } from '@/utils'
 import { toast } from '@/utils/toast'
 
 declare module 'axios' {
@@ -17,10 +19,9 @@ export interface ApiResult<T> {
 }
 
 /** 默认视频解析服务(多源,;分隔),可被 localStorage.baseurl 覆盖 */
-const DEFAULT_ABS =
-  'https://stream.pull.workers.dev/video'
+const DEFAULT_ABS = import.meta.env.VITE_VIDEO_BASE_URL || 'https://stream.pull.workers.dev/video'
 /** 默认内容API服务,可被 localStorage.apibaseurl 覆盖 */
-const DEFAULT_API = 'https://r.suconghou.cn/video/api/v3'
+const DEFAULT_API = import.meta.env.VITE_API_BASE_URL || 'https://r.suconghou.cn/video/api/v3'
 /** 默认 P2P 信令服务,可被 localStorage.ws 覆盖;留空表示默认不启用 P2P(纯 HTTP 下载) */
 const DEFAULT_SIGNAL = ''
 
@@ -44,12 +45,19 @@ export function signalURL(): string {
 
 /** 视频解析服务镜像列表;相对路径解析为当前站点 */
 export function videoBaseURLs(): string[] {
-  const raw = localStorage.getItem('baseurl') || DEFAULT_ABS
+  const raw: string = localStorage.getItem('baseurl') || DEFAULT_ABS
   return raw
     .split(';')
     .map((v) => v.trim())
     .filter(Boolean)
-    .map((v) => (/^https?:/i.test(v) ? v : `${location.protocol}//${location.host}${v}`))
+    .flatMap((v) => {
+      try {
+        const url = new URL(v, location.origin)
+        return /^https?:$/.test(url.protocol) ? [url.href.replace(/\/+$/, '')] : []
+      } catch {
+        return []
+      }
+    })
 }
 
 /** 内容API服务地址 */
@@ -71,12 +79,22 @@ const reportError = (e: unknown) => {
   if (text) toast.error(text)
 }
 
-const filter = <T>(res: { status: number; statusText: string; data: T & { code?: number; msg?: string; error?: { errors?: { message?: string }[] } }; config?: { silent?: boolean } }): ApiResult<T> => {
+const filter = <T>(res: {
+  status: number
+  statusText: string
+  data: T & { code?: number; msg?: string; playabilityStatus?: string; error?: { errors?: { message?: string }[] } }
+  config?: { silent?: boolean }
+}): ApiResult<T> => {
   // 多镜像重试时中间源失败不应打扰用户,由调用方在最终失败时统一提示
   const report = res.config?.silent ? (e: unknown) => console.error(e) : reportError
   if (res.status >= 200 && res.status < 300) {
-    if (res.data && Number.isInteger(res.data.code) && res.data.code !== 0) {
-      report(res.data.msg || res.statusText)
+    if (!res.data || typeof res.data !== 'object') {
+      return { ok: false, data: {} as T, status: res.status }
+    }
+    if (Number.isInteger(res.data.code) && res.data.code !== 0) {
+      // 由播放区域展示登录提示, 多源重试期间避免重复弹出英文上游错误。
+      if (res.data.playabilityStatus === 'LOGIN_REQUIRED') res.data.msg = i18n.global.t('video.loginRequired')
+      else report(res.data.msg || res.statusText)
       return { ok: false, data: res.data, status: res.status }
     }
     // 列表类接口在上游无匹配项时可能整个省略 items,统一补空数组以免调用方崩在 items[0]
@@ -116,12 +134,11 @@ export const mostPopularVideos = (regionCode = 'HK', videoCategoryId = 1) =>
   })
 
 export const videoInfo = (id: string) =>
-  http.get<ListResponse, ApiResult<ListResponse>>('/videos', { params: { id } })
+  http.get<ListResponse, ApiResult<ListResponse>>('/videos', { params: { id }, silent: true })
 
 /** 拉取播放信息:按镜像顺序重试,当前镜像返回错误且还有备用镜像时尝试下一个 */
-export const playerInfo = async (id: string): Promise<ApiResult<PlayerInfo>> => {
+export const playerInfo = async (id: string, audioOnly = false): Promise<ApiResult<PlayerInfo>> => {
   const urls = videoBaseURLs()
-  let last: ApiResult<PlayerInfo> | null = null
   for (let i = 0; i < urls.length; i++) {
     const hasNext = i < urls.length - 1
     try {
@@ -129,16 +146,26 @@ export const playerInfo = async (id: string): Promise<ApiResult<PlayerInfo>> => 
         baseURL: urls[i],
         silent: hasNext,
       })
-      if (res.ok) {
-        const data = res.data as unknown as { error?: unknown; streams?: Record<string, unknown> } | null
-        if (hasNext && (data?.error || !data?.streams || !Object.keys(data.streams).length)) {
-          continue
+      const data = res.data
+      if (res.ok && data.id === id && !data.error && data.streams) {
+        const streams: PlayerInfo['streams'] = {}
+        for (const [key, stream] of Object.entries(data.streams)) {
+          const itag = Number(key)
+          if (!Number.isSafeInteger(itag) || itag <= 0 || !isDashStream(stream)) continue
+          streams[itag] = { ...stream, itag, len: Number(stream.len) }
         }
-        return res
+        // 视频模式下不能让仅有音轨的响应阻止后续镜像重试。
+        const required = audioOnly ? 'audio/' : 'video/'
+        if (Object.values(streams).some((s) => s.type.toLowerCase().startsWith(required))) {
+          return {
+            ...res,
+            data: { ...data, streams, duration: Number(data.duration), mirrors: urls.slice(i) },
+          }
+        }
       }
-      last = res
       if (!hasNext) {
-        return res
+        const msg = data?.msg || (typeof data?.error === 'string' ? data.error : '')
+        return { ...res, ok: false, data: { msg } as PlayerInfo }
       }
     } catch (e) {
       if (!hasNext) {
@@ -146,7 +173,7 @@ export const playerInfo = async (id: string): Promise<ApiResult<PlayerInfo>> => 
       }
     }
   }
-  return last ?? { ok: false, data: {} as PlayerInfo, status: 0 }
+  return { ok: false, data: {} as PlayerInfo, status: 0 }
 }
 
 export const search = (
@@ -159,11 +186,6 @@ export const search = (
 ) =>
   http.get<ListResponse, ApiResult<ListResponse>>('/search', {
     params: { q, type, order: q ? undefined : 'viewCount', channelId, regionCode, pageToken, maxResults },
-  })
-
-export const relatedVideo = (relatedToVideoId: string, pageToken?: string, type = 'video', maxResults = 30) =>
-  http.get<ListResponse, ApiResult<ListResponse>>('/search', {
-    params: { type, relatedToVideoId, pageToken, maxResults },
   })
 
 export const channels = (id: string) =>

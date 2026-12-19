@@ -73,7 +73,11 @@ export default {
     createdOn: 'Created {date}',
     notFound: 'Channel not found or no permission',
   },
-  video: { notFound: 'Video not found or no permission', parseFailed: 'Parse failed', download: 'Download', noRelated: 'No related videos' },
+  video: {
+    notFound: 'Video not found or no permission', parseFailed: 'Parse failed',
+    loginRequired: 'YouTube requires sign-in for this video. Sign in on YouTube to watch it there.',
+    download: 'Download', noRelated: 'No related videos',
+  },
   uploads: { results: '{count} related items', placeholder: 'Search in this channel', clear: 'Clear search', search: 'Search' },
   fav: { results: '{count} related items', private: 'This channel has no public favorites' },
   playlistItems: { results: '{count} related items', listView: 'List view', gridView: 'Grid view' },

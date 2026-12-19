@@ -84,6 +84,8 @@ export interface StreamItem {
 export interface PlayerInfo {
   id: string
   title: string
+  author?: string
+  mirrors?: string[]
   duration: number
   streams: Record<number, StreamItem>
   error?: string

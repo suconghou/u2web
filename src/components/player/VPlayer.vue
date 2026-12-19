@@ -156,10 +156,11 @@ const loadItems = computed<LoadItem[]>(() =>
   buildLoadItems(props.playerInfo, props.audio, firstItag.value, qlist.value, webm),
 )
 
-const tickEnd = debounce(() => {
-  const el = videoEl.value
-  if (!el) return
-  if (el.duration - el.currentTime < 1) onPlayEnd()
+// MSE 的音视频尾帧可能略有偏差, 停在片尾而不触发 ended。手动暂停或拖动时保留当前位置。
+const tickEnd = debounce((el: HTMLVideoElement) => {
+  if (el !== videoEl.value || el.paused || el.seeking || scrubbing.value) return
+  const duration = video.value.duration
+  if (duration && duration - el.currentTime < 1) onPlayEnd()
 }, 900)
 
 /** 复位播放状态;不支持 MSE 的浏览器直接置为错误态 */
@@ -239,15 +240,16 @@ function init() {
 /** 把 video.buffered 转为进度条上的缓冲区间(ratio) */
 function updateBuffered() {
   const el = videoEl.value
-  if (!el || !el.duration || !isFinite(el.duration)) {
+  const duration = video.value.duration
+  if (!el || !duration) {
     bufferedRanges.value = []
     return
   }
   const ranges: Array<{ start: number; end: number }> = []
   for (let i = 0; i < el.buffered.length && ranges.length < 20; i++) {
     const s = Math.max(0, el.buffered.start(i))
-    const e = Math.min(el.duration, el.buffered.end(i))
-    if (e > s) ranges.push({ start: s / el.duration, end: e / el.duration })
+    const e = Math.min(duration, el.buffered.end(i))
+    if (e > s) ranges.push({ start: s / duration, end: e / duration })
   }
   bufferedRanges.value = ranges
 }
@@ -271,25 +273,32 @@ function bindVideoEvents(el: HTMLVideoElement) {
     paused.value = false
     syncIdleTimer()
   })
-  el.addEventListener('durationchange', () => {
-    video.value.duration = el.duration
+  // 分段 MP4 的 MSE 时长可能暂为 Infinity, 此时使用解析服务返回的视频秒数。
+  const syncDuration = () => {
+    if (el !== videoEl.value) return
+    const duration = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : props.playerInfo.duration
+    video.value.duration = Number.isFinite(duration) && duration > 0 ? duration : 0
     updateBuffered()
-  })
+  }
+  el.addEventListener('durationchange', syncDuration)
   el.addEventListener('progress', updateBuffered)
   el.addEventListener('timeupdate', () => {
     requestAnimationFrame(() => {
+      if (el !== videoEl.value) return
       if (!scrubbing.value) {
-        video.value.played = el.duration ? el.currentTime / el.duration : 0
+        const duration = video.value.duration
+        video.value.played = duration ? Math.min(1, el.currentTime / duration) : 0
         video.value.currentTime = el.currentTime
       }
       updateBuffered()
     })
-    tickEnd()
+    tickEnd(el)
   })
   el.addEventListener('ended', () => onPlayEnd())
   el.addEventListener('enterpictureinpicture', () => (pip.value = true))
   el.addEventListener('leavepictureinpicture', () => (pip.value = false))
   el.addEventListener('loadedmetadata', () => {
+    syncDuration()
     video.value.seeking = false
     el.volume = Math.min(1, vol.value / 60)
     el.muted = muted.value
@@ -339,18 +348,13 @@ function destroy() {
 }
 
 function getTime(dst: number): number {
-  const el = videoEl.value
-  if (!el) return 0
-  let time = dst * el.duration
-  if (time < 0) time = 0
-  else if (time > el.duration) time = el.duration
-  return time
+  return Math.max(0, Math.min(1, dst)) * video.value.duration
 }
 
 function seek(n: number) {
   const el = videoEl.value
-  const dur = el?.duration
-  if (!el || !dur || !isFinite(dur)) return
+  const dur = video.value.duration
+  if (!el || !dur) return
   const s = Math.min(dur, Math.max(0, el.currentTime + n))
   video.value.currentTime = s
   el.currentTime = s
@@ -395,7 +399,7 @@ function seekCommit(ratio: number) {
 /** 按住进度条拖拽 scrub:视觉实时跟随,实际 seek 节流提交,松手落定 */
 function onProgressDown(e: PointerEvent) {
   const el = videoEl.value
-  if (!el || !el.duration || !isFinite(el.duration)) return
+  if (!el || !video.value.duration) return
   e.preventDefault()
   const ratio = ratioFromEvent(e)
   scrubbing.value = true

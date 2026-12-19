@@ -73,7 +73,11 @@ export default {
     createdOn: '{date} 생성',
     notFound: '채널이 없거나 권한이 없습니다',
   },
-  video: { notFound: '동영상을 찾을 수 없거나 권한이 없습니다', parseFailed: '파싱 실패', download: '다운로드', noRelated: '관련 동영상 없음' },
+  video: {
+    notFound: '동영상을 찾을 수 없거나 권한이 없습니다', parseFailed: '파싱 실패',
+    loginRequired: '이 동영상은 로그인이 필요합니다. YouTube에 로그인한 후 시청하세요.',
+    download: '다운로드', noRelated: '관련 동영상 없음',
+  },
   uploads: { results: '관련 콘텐츠 {count}개', placeholder: '이 채널에서 검색', clear: '검색 지우기', search: '검색' },
   fav: { results: '관련 콘텐츠 {count}개', private: '이 채널은 공개 즐겨찾기가 없습니다' },
   playlistItems: { results: '관련 콘텐츠 {count}개', listView: '목록 보기', gridView: '그리드 보기' },
